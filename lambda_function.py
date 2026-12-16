@@ -1,33 +1,24 @@
-# -*- coding: utf-8 -*-
-
-import boto3
 import json
 import os
+from pathlib import Path
 import subprocess
 
-TOPIC_ARN = os.environ['TOPIC_ARN']
+import boto3
 
-def _(cmd):
-    return subprocess.check_output(cmd)
 
 def lambda_handler(event, context):
-    client = boto3.client('sns')
-    msg = ""
-
+    script = Path(__file__).with_name("login_re_net.sh")
     try:
-        json_string = _(['./login_re_net.sh'])
-        result = json.loads(json_string)
-    except:
-        print("except:", json_string)
-        result = {'result':False}
+        output = subprocess.check_output(["/bin/bash", str(script)])
+        result = json.loads(output)
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        result = None
 
-    request = {
-        'TopicArn': TOPIC_ARN,
-        'Message': str(result['result']),
-        'Subject': 'Login Re Net Result'
-    }
+    if isinstance(result, dict) and result.get("result") is True:
+        return {"result": True}
 
-    if not result['result']:
-        return client.publish(**request)
-    else:
-        return {'result':True}
+    return boto3.client("sns").publish(
+        TopicArn=os.environ["TOPIC_ARN"],
+        Message="False",
+        Subject="Login Re Net Result",
+    )
